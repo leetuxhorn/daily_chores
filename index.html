@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Chore Tracker">
+<title>Summer Chore Tracker</title>
+<style>
+  :root {
+    --green:       #2E7D32;
+    --green-light: #E8F5E9;
+    --green-dark:  #1B5E20;
+    --amber:       #E65100;
+    --amber-light: #FFF3E0;
+    --blue:        #1565C0;
+    --purple:      #6A1B9A;
+    --purple-light:#F3E5F5;
+    --red:         #C62828;
+    --bg:          #F2F4F2;
+    --card:        #FFFFFF;
+    --text:        #1A1A1A;
+    --muted:       #6B6B6B;
+    --border:      #E0E0E0;
+    --radius:      14px;
+    --shadow:      0 2px 12px rgba(0,0,0,0.07);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .header {
+    background: linear-gradient(135deg, var(--green) 0%, var(--green-dark) 100%);
+    padding: 28px 20px 20px; color: white;
+    position: sticky; top: 0; z-index: 100;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.2);
+  }
+  .header-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .header h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.5px; }
+  .header .subtitle { font-size: 13px; opacity: 0.75; margin-top: 3px; }
+  .day-selector { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .day-selector label { font-size: 11px; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.5px; }
+  .day-tabs { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+  .day-tab {
+    padding: 5px 10px; border-radius: 20px; font-size: 13px; font-weight: 700;
+    border: 1.5px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.12);
+    color: white; cursor: pointer; font-family: inherit; transition: all 0.15s;
+  }
+  .day-tab.active { background: white; color: var(--green-dark); border-color: white; }
+  .day-tab.has-earn { border-color: rgba(165,214,167,0.9); }
+
+  .pay-strip { display: flex; gap: 8px; margin-top: 16px; }
+  .pay-pill {
+    flex: 1; background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 10px; padding: 8px 4px; text-align: center;
+  }
+  .pay-pill .amount { font-size: 19px; font-weight: 900; }
+  .pay-pill .plabel { font-size: 10px; opacity: 0.7; text-transform: uppercase; letter-spacing: 0.4px; margin-top: 1px; }
+  .amt-green { color: #A5D6A7; }
+  .amt-white { color: white; }
+
+  .main { padding: 16px 16px 130px; max-width: 680px; margin: 0 auto; }
+
+  /* CARDS */
+  .day-card {
+    background: var(--card); border-radius: var(--radius);
+    box-shadow: var(--shadow); border: 1.5px solid var(--border);
+    margin-bottom: 10px; overflow: hidden;
+  }
+  .card-header {
+    padding: 13px 16px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .card-header h2 { font-size: 14px; font-weight: 800; }
+  .card-header.daily-hdr  { background: var(--green-light); }
+  .card-header.daily-hdr h2  { color: var(--green-dark); }
+  .card-header.bonus-hdr  { background: var(--amber-light); }
+  .card-header.bonus-hdr h2  { color: var(--amber); }
+  .card-header.weekly-hdr { background: var(--purple-light); }
+  .card-header.weekly-hdr h2 { color: var(--purple); }
+
+  .status-badge {
+    font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 20px;
+  }
+  .badge-full  { background: var(--green);  color: white; }
+  .badge-part  { background: var(--amber);  color: white; }
+  .badge-purple{ background: var(--purple); color: white; }
+  .badge-empty { background: var(--border); color: var(--muted); }
+
+  .task-row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+    cursor: pointer; transition: background 0.1s; user-select: none;
+  }
+  .task-row:last-child { border-bottom: none; }
+  .task-row:active { background: #f5f5f5; }
+  .task-row.done { background: #FAFFFE; }
+  .task-icon-wrap { font-size: 21px; flex-shrink: 0; width: 30px; text-align: center; }
+  .task-text { flex: 1; }
+  .task-name { font-size: 15px; font-weight: 600; line-height: 1.2; }
+  .task-row.done .task-name { color: var(--muted); text-decoration: line-through; }
+  .task-sub  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .task-val  { font-size: 13px; font-weight: 700; color: var(--amber); flex-shrink: 0; margin-right: 6px; }
+  .task-val.purple { color: var(--purple); }
+  .task-row.done .task-val { color: var(--green); }
+  .check-circle {
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 2px solid var(--border); background: #fafafa;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all 0.15s; font-size: 16px; color: white;
+  }
+  .task-row.done .check-circle { background: var(--green); border-color: var(--green); }
+
+  /* WEEK SUMMARY */
+  .week-summary {
+    background: linear-gradient(135deg, var(--blue) 0%, #0D47A1 100%);
+    border-radius: var(--radius); padding: 18px 20px; color: white;
+    margin: 22px 0 10px; box-shadow: 0 4px 20px rgba(21,101,192,0.25);
+  }
+  .week-summary h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.7; margin-bottom: 14px; font-weight: 700; }
+  .week-grid { display: grid; grid-template-columns: repeat(7,1fr); gap: 5px; }
+  .week-day-cell { text-align: center; }
+  .week-day-name { font-size: 10px; opacity: 0.65; text-transform: uppercase; margin-bottom: 4px; }
+  .week-day-earn {
+    font-size: 13px; font-weight: 800;
+    background: rgba(255,255,255,0.1); border-radius: 8px; padding: 6px 2px;
+  }
+  .week-day-earn.full { background: rgba(165,214,167,0.25); color: #A5D6A7; }
+  .week-day-earn.part { background: rgba(255,193,7,0.2);    color: #FFD54F; }
+  .week-day-earn.zero { opacity: 0.35; }
+  .week-totals {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.2);
+  }
+  .wt-item { text-align: center; }
+  .wt-num { font-size: 22px; font-weight: 900; }
+  .wt-num.highlight { color: #A5D6A7; font-size: 28px; }
+  .wt-label { font-size: 10px; opacity: 0.65; text-transform: uppercase; margin-top: 2px; }
+  .wt-div { font-size: 18px; opacity: 0.25; }
+
+  .section-hdr { display: flex; align-items: center; gap: 8px; margin: 22px 0 10px; }
+  .section-hdr h2 { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+
+  .rules-card {
+    background: var(--card); border-radius: var(--radius);
+    box-shadow: var(--shadow); border: 1.5px solid var(--border);
+    padding: 16px 18px;
+  }
+  .rules-card ol { padding-left: 18px; }
+  .rules-card li { font-size: 13px; color: var(--muted); margin-bottom: 8px; line-height: 1.5; }
+  .rules-card li strong { color: var(--text); }
+
+  .send-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: white; border-top: 1px solid var(--border);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.1); z-index: 100;
+  }
+  .send-btn {
+    width: 100%; background: linear-gradient(135deg, var(--green), var(--green-dark));
+    color: white; border: none; border-radius: 14px; padding: 16px;
+    font-size: 17px; font-weight: 700; font-family: inherit;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px;
+    box-shadow: 0 4px 16px rgba(46,125,50,0.3); transition: all 0.15s; -webkit-appearance: none;
+  }
+  .send-btn:active { transform: scale(0.97); opacity: 0.9; }
+
+  .modal-overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5); z-index: 200;
+    align-items: flex-end; justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: white; border-radius: 20px 20px 0 0;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+    width: 100%; max-width: 680px; max-height: 85vh; overflow-y: auto;
+  }
+  .modal h2 { font-size: 20px; font-weight: 800; margin-bottom: 6px; }
+  .modal .modal-sub { font-size: 14px; color: var(--muted); margin-bottom: 18px; line-height: 1.5; }
+  .modal-summary { background: var(--bg); border-radius: 12px; padding: 14px 16px; margin-bottom: 18px; }
+  .mrow { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14px; }
+  .mrow .ml { color: var(--muted); }
+  .mrow .mv { font-weight: 700; }
+  .mrow .mv.green  { color: var(--green); }
+  .mrow .mv.purple { color: var(--purple); }
+  .mrow.total { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 10px; }
+  .mrow.total .ml { font-weight: 700; color: var(--text); }
+  .mrow.total .mv { font-size: 20px; color: var(--green); }
+  .modal-section-label {
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); margin: 12px 0 4px;
+  }
+  .modal-btns { display: flex; gap: 10px; }
+  .modal-cancel {
+    flex: 1; background: var(--bg); color: var(--text);
+    border: none; border-radius: 12px; padding: 14px;
+    font-size: 16px; font-weight: 600; font-family: inherit; cursor: pointer;
+  }
+  .modal-confirm {
+    flex: 2; background: var(--green); color: white;
+    border: none; border-radius: 12px; padding: 14px;
+    font-size: 16px; font-weight: 700; font-family: inherit; cursor: pointer;
+    box-shadow: 0 4px 14px rgba(46,125,50,0.3);
+  }
+  .modal-confirm:disabled { background: #9E9E9E; box-shadow: none; }
+
+  .toast {
+    position: fixed; top: 20px; left: 50%;
+    transform: translateX(-50%) translateY(-90px);
+    background: var(--green-dark); color: white;
+    padding: 12px 24px; border-radius: 24px;
+    font-size: 15px; font-weight: 600; z-index: 999;
+    transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+    white-space: nowrap; box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.error { background: var(--red); }
+  .spinner {
+    display: inline-block; width: 18px; height: 18px;
+    border: 2.5px solid rgba(255,255,255,0.4); border-top-color: white;
+    border-radius: 50%; animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <h1>🏡 Chore Tracker</h1>
+      <div class="subtitle" id="header-subtitle">Summer 2026</div>
+    </div>
+    <div class="day-selector">
+      <label>View day</label>
+      <div class="day-tabs" id="day-tabs"></div>
+    </div>
+  </div>
+  <div class="pay-strip">
+    <div class="pay-pill">
+      <div class="amount amt-green" id="hdr-today">$0</div>
+      <div class="plabel">Today</div>
+    </div>
+    <div class="pay-pill">
+      <div class="amount amt-white" id="hdr-week">$0</div>
+      <div class="plabel">This Week</div>
+    </div>
+    <div class="pay-pill">
+      <div class="amount amt-white">$6</div>
+      <div class="plabel">Daily Base</div>
+    </div>
+    <div class="pay-pill">
+      <div class="amount amt-white" id="hdr-max">$50+</div>
+      <div class="plabel">Week Max</div>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+  <div id="daily-section"></div>
+  <div id="bonus-section"></div>
+  <div id="weekly-section"></div>
+
+  <div class="section-hdr" style="margin-top:24px;">
+    <h2>Week at a Glance</h2>
+  </div>
+  <div class="week-summary">
+    <div class="week-grid" id="week-grid"></div>
+    <div class="week-totals">
+      <div class="wt-item">
+        <div class="wt-num" id="wt-days">0/7</div>
+        <div class="wt-label">Full Days</div>
+      </div>
+      <div class="wt-div">·</div>
+      <div class="wt-item">
+        <div class="wt-num" id="wt-daily">$0</div>
+        <div class="wt-label">Daily Pay</div>
+      </div>
+      <div class="wt-div">+</div>
+      <div class="wt-item">
+        <div class="wt-num" id="wt-bonus">$0</div>
+        <div class="wt-label">Bonus</div>
+      </div>
+      <div class="wt-div">+</div>
+      <div class="wt-item">
+        <div class="wt-num" id="wt-weekly">$0</div>
+        <div class="wt-label">Deep Clean</div>
+      </div>
+      <div class="wt-div">=</div>
+      <div class="wt-item">
+        <div class="wt-num highlight" id="wt-total">$0</div>
+        <div class="wt-label">Total</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-hdr"><h2>The Rules</h2></div>
+  <div class="rules-card">
+    <ol>
+      <li><strong>All 4 daily tasks must be done by 8:00 PM</strong> to earn $6 for that day.</li>
+      <li><strong>Daily bonus tasks earn $2 each</strong> on the day they're completed — laundry, trash, and room can be done any day.</li>
+      <li><strong>Deep clean bathroom earns $5</strong> — once per week, mark it on the day you do it.</li>
+      <li><strong>Chickens get let out every morning</strong> — non-negotiable.</li>
+      <li>Pay is calculated Sunday evening and handed out Monday morning.</li>
+    </ol>
+  </div>
+</div>
+
+<div class="send-bar">
+  <button class="send-btn" onclick="openModal()">📧 &nbsp;Send Today's Report</button>
+</div>
+
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h2>Send Today's Report?</h2>
+    <p class="modal-sub">Sends a daily summary to <strong>leetuxhorn@mac.com</strong></p>
+    <div class="modal-summary" id="modal-summary"></div>
+    <div class="modal-btns">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-confirm" id="confirm-btn" onclick="sendReport()">Send Report</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const TODAY_INDEX = (() => { const d = new Date().getDay(); return d === 0 ? 6 : d - 1; })();
+
+const DAILY_TASKS = [
+  { id:'d1', icon:'🐔', name:'Let the chickens out',          sub:'Every morning — first thing' },
+  { id:'d2', icon:'🍽️', name:'Load & run dishwasher',         sub:'After meals' },
+  { id:'d3', icon:'🧹', name:'Unload dishes & wipe counters', sub:'Once clean cycle is done' },
+  { id:'d4', icon:'🛁', name:'Wipe bathroom sink & toilet',   sub:'Quick daily wipe-down' },
+];
+
+// Daily bonus tasks — tracked per day, $2 each
+const BONUS_TASKS = [
+  { id:'b1', icon:'👕', name:'Laundry',      sub:'Wash, dry, and PUT AWAY',                       val:2 },
+  { id:'b2', icon:'🗑️', name:'Take out all trash', sub:'Kitchen + bathrooms, replace bags',       val:2 },
+  { id:'b3', icon:'🧺', name:'Clean room',   sub:'Clothes put away, no dishes, surfaces clear',   val:2 },
+];
+
+// Weekly bonus task — tracked once for the whole week, $5
+const WEEKLY_TASK = { id:'w1', icon:'🧼', name:'Deep clean bathroom', sub:'Toilet, tub/shower, floor, mirror — once this week', val:5 };
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+function blankState() {
+  const s = { daily: {}, bonus: {}, weekly: false };
+  for (let d = 0; d < 7; d++) {
+    s.daily[d] = {};
+    DAILY_TASKS.forEach(t => s.daily[d][t.id] = false);
+    s.bonus[d] = {};
+    BONUS_TASKS.forEach(t => s.bonus[d][t.id] = false);
+  }
+  return s;
+}
+
+function loadState() {
+  try { const r = localStorage.getItem('chores_v4'); if (r) return JSON.parse(r); } catch(e) {}
+  return blankState();
+}
+
+let state = loadState();
+let activeDay = TODAY_INDEX;
+function save() { try { localStorage.setItem('chores_v4', JSON.stringify(state)); } catch(e) {} }
+
+// ─── CALC ─────────────────────────────────────────────────────────────────────
+function dailyComplete(d) { return DAILY_TASKS.every(t => state.daily[d][t.id]); }
+function dailyEarned(d)   { return dailyComplete(d) ? 6 : 0; }
+function bonusEarned(d)   { return BONUS_TASKS.filter(t => state.bonus[d][t.id]).reduce((s,t) => s + t.val, 0); }
+function weeklyTaskEarned(){ return state.weekly ? WEEKLY_TASK.val : 0; }
+function dayTotal(d)      { return dailyEarned(d) + bonusEarned(d); }  // weekly task shown separately
+function weekTotal()      {
+  let s = 0;
+  for (let d = 0; d < 7; d++) s += dayTotal(d);
+  s += weeklyTaskEarned();
+  return s;
+}
+// Week max: 7×$6 daily + 7×$6 bonus (3×$2) + $5 deep clean = $42 + $42 + $5 = $89
+const WEEK_MAX = 7*6 + 7*(BONUS_TASKS.length*2) + WEEKLY_TASK.val;
+
+function getWeekLabel() {
+  const now = new Date();
+  const mon = new Date(now);
+  const diff = (now.getDay() === 0 ? -6 : 1 - now.getDay());
+  mon.setDate(now.getDate() + diff);
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  return mon.toLocaleDateString('en-US',{month:'short',day:'numeric'}) + ' – ' +
+         sun.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+
+// ─── RENDER ───────────────────────────────────────────────────────────────────
+function render() {
+  renderHeader();
+  renderDayTabs();
+  renderDailySection();
+  renderBonusSection();
+  renderWeeklySection();
+  renderWeekGrid();
+}
+
+function renderHeader() {
+  document.getElementById('header-subtitle').textContent = 'Week of ' + getWeekLabel();
+  document.getElementById('hdr-today').textContent = '$' + (dayTotal(activeDay) + (activeDay === TODAY_INDEX ? 0 : 0));
+  // today header shows day total (daily + bonus); weekly task is shown separately in week total
+  document.getElementById('hdr-today').textContent = '$' + dayTotal(activeDay);
+  document.getElementById('hdr-week').textContent  = '$' + weekTotal();
+  document.getElementById('hdr-max').textContent   = '$' + WEEK_MAX;
+}
+
+function renderDayTabs() {
+  const c = document.getElementById('day-tabs');
+  c.innerHTML = '';
+  DAYS.forEach((day, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'day-tab' + (i === activeDay ? ' active' : '') + (dayTotal(i) > 0 ? ' has-earn' : '');
+    btn.textContent = day;
+    btn.onclick = () => { activeDay = i; render(); };
+    c.appendChild(btn);
+  });
+}
+
+function renderDailySection() {
+  const c = document.getElementById('daily-section');
+  const tasks = state.daily[activeDay];
+  const doneCount = DAILY_TASKS.filter(t => tasks[t.id]).length;
+  const earned = dailyEarned(activeDay);
+  const dayLabel = DAYS[activeDay] + (activeDay === TODAY_INDEX ? ' (Today)' : '');
+
+  let badgeClass = 'badge-empty', badgeText = doneCount + ' / ' + DAILY_TASKS.length;
+  if (earned === 6)      { badgeClass = 'badge-full'; badgeText = '✓ $6.00 earned'; }
+  else if (doneCount > 0){ badgeClass = 'badge-part'; badgeText = doneCount + ' / ' + DAILY_TASKS.length + ' done'; }
+
+  let html = `<div class="day-card">
+    <div class="card-header daily-hdr">
+      <h2>${dayLabel} — Daily Tasks</h2>
+      <span class="status-badge ${badgeClass}">${badgeText}</span>
+    </div>`;
+  DAILY_TASKS.forEach(task => {
+    const done = tasks[task.id];
+    html += `<div class="task-row ${done?'done':''}" onclick="toggleDaily(${activeDay},'${task.id}')">
+      <div class="task-icon-wrap">${task.icon}</div>
+      <div class="task-text">
+        <div class="task-name">${task.name}</div>
+        <div class="task-sub">${task.sub}</div>
+      </div>
+      <div class="check-circle">${done?'✓':''}</div>
+    </div>`;
+  });
+  html += `</div>`;
+  c.innerHTML = html;
+}
+
+function renderBonusSection() {
+  const c = document.getElementById('bonus-section');
+  const tasks = state.bonus[activeDay];
+  const earned = bonusEarned(activeDay);
+  const doneCount = BONUS_TASKS.filter(t => tasks[t.id]).length;
+  const dayLabel = DAYS[activeDay] + (activeDay === TODAY_INDEX ? ' (Today)' : '');
+
+  let badgeClass = 'badge-empty', badgeText = '$0 bonus';
+  if (doneCount === BONUS_TASKS.length) { badgeClass = 'badge-full'; badgeText = '✓ $' + earned + ' earned'; }
+  else if (earned > 0) { badgeClass = 'badge-part'; badgeText = '$' + earned + ' earned'; }
+
+  let html = `<div class="day-card" style="margin-top:10px;">
+    <div class="card-header bonus-hdr">
+      <h2>${dayLabel} — Bonus Tasks</h2>
+      <span class="status-badge ${badgeClass}">${badgeText}</span>
+    </div>`;
+  BONUS_TASKS.forEach(task => {
+    const done = tasks[task.id];
+    html += `<div class="task-row ${done?'done':''}" onclick="toggleBonus(${activeDay},'${task.id}')">
+      <div class="task-icon-wrap">${task.icon}</div>
+      <div class="task-text">
+        <div class="task-name">${task.name}</div>
+        <div class="task-sub">${task.sub}</div>
+      </div>
+      <div class="task-val">$${task.val}</div>
+      <div class="check-circle">${done?'✓':''}</div>
+    </div>`;
+  });
+  html += `</div>`;
+  c.innerHTML = html;
+}
+
+function renderWeeklySection() {
+  const c = document.getElementById('weekly-section');
+  const done = state.weekly;
+
+  let badgeClass = done ? 'badge-purple' : 'badge-empty';
+  let badgeText  = done ? '✓ $5.00 earned' : 'Not done yet';
+
+  c.innerHTML = `<div class="day-card" style="margin-top:10px;">
+    <div class="card-header weekly-hdr">
+      <h2>Weekly Bonus — Deep Clean</h2>
+      <span class="status-badge ${badgeClass}">${badgeText}</span>
+    </div>
+    <div class="task-row ${done?'done':''}" onclick="toggleWeekly()">
+      <div class="task-icon-wrap">${WEEKLY_TASK.icon}</div>
+      <div class="task-text">
+        <div class="task-name">${WEEKLY_TASK.name}</div>
+        <div class="task-sub">${WEEKLY_TASK.sub}</div>
+      </div>
+      <div class="task-val purple">$${WEEKLY_TASK.val}</div>
+      <div class="check-circle">${done?'✓':''}</div>
+    </div>
+  </div>`;
+}
+
+function renderWeekGrid() {
+  const grid = document.getElementById('week-grid');
+  grid.innerHTML = '';
+  let fullDays = 0, totalDaily = 0, totalBonus = 0;
+
+  for (let d = 0; d < 7; d++) {
+    const de = dailyEarned(d), be = bonusEarned(d), tot = de + be;
+    if (de === 6) fullDays++;
+    totalDaily += de; totalBonus += be;
+    const cls = tot === 0 ? 'zero' : (de === 6 ? 'full' : 'part');
+    const cell = document.createElement('div');
+    cell.className = 'week-day-cell';
+    cell.innerHTML = `
+      <div class="week-day-name">${DAYS[d]}</div>
+      <div class="week-day-earn ${cls}">${tot > 0 ? '$'+tot : '—'}</div>`;
+    grid.appendChild(cell);
+  }
+
+  const weeklyVal = weeklyTaskEarned();
+  document.getElementById('wt-days').textContent   = fullDays + '/7';
+  document.getElementById('wt-daily').textContent  = '$' + totalDaily;
+  document.getElementById('wt-bonus').textContent  = '$' + totalBonus;
+  document.getElementById('wt-weekly').textContent = '$' + weeklyVal;
+  document.getElementById('wt-total').textContent  = '$' + (totalDaily + totalBonus + weeklyVal);
+}
+
+// ─── TOGGLES ──────────────────────────────────────────────────────────────────
+function toggleDaily(d, id)  { state.daily[d][id] = !state.daily[d][id]; save(); render(); }
+function toggleBonus(d, id)  { state.bonus[d][id] = !state.bonus[d][id]; save(); render(); }
+function toggleWeekly()      { state.weekly = !state.weekly; save(); render(); }
+
+// ─── MODAL ────────────────────────────────────────────────────────────────────
+function openModal() {
+  const dayLabel = DAYS[activeDay] + (activeDay === TODAY_INDEX ? ' (Today)' : '');
+  const de = dailyEarned(activeDay), be = bonusEarned(activeDay);
+  const dayTot = de + be;
+  const wklyVal = weeklyTaskEarned();
+  const wt = weekTotal();
+
+  const dailyLines = DAILY_TASKS.map(t => {
+    const done = state.daily[activeDay][t.id];
+    return `<div class="mrow"><span class="ml">${t.icon} ${t.name}</span>
+      <span class="mv ${done?'green':''}">${done?'✓':'—'}</span></div>`;
+  }).join('');
+
+  const bonusLines = BONUS_TASKS.map(t => {
+    const done = state.bonus[activeDay][t.id];
+    return `<div class="mrow"><span class="ml">${t.icon} ${t.name}</span>
+      <span class="mv ${done?'green':''}">${done ? '✓ +$'+t.val : '—'}</span></div>`;
+  }).join('');
+
+  document.getElementById('modal-summary').innerHTML = `
+    <div class="mrow"><span class="ml">Day</span><span class="mv">${dayLabel}</span></div>
+    <div style="height:6px"></div>
+    <div class="modal-section-label">Daily Tasks</div>
+    ${dailyLines}
+    <div class="mrow total"><span class="ml">Daily tasks pay</span><span class="mv green">$${de}</span></div>
+    <div style="height:6px"></div>
+    <div class="modal-section-label">Bonus Tasks</div>
+    ${bonusLines}
+    <div class="mrow total"><span class="ml">Bonus pay today</span><span class="mv green">$${be}</span></div>
+    <div style="height:6px"></div>
+    <div class="modal-section-label">Weekly Deep Clean</div>
+    <div class="mrow"><span class="ml">${WEEKLY_TASK.icon} ${WEEKLY_TASK.name}</span>
+      <span class="mv ${state.weekly?'purple':''}">${state.weekly ? '✓ $'+WEEKLY_TASK.val+' (this week)' : 'Not done yet'}</span></div>
+    <div style="height:8px;border-top:1px solid var(--border);margin-top:10px;padding-top:10px"></div>
+    <div class="mrow total"><span class="ml" style="font-size:15px">Today's total</span><span class="mv" style="font-size:22px;color:var(--green)">$${dayTot}</span></div>
+    <div class="mrow"><span class="ml">Running week total</span><span class="mv green">$${wt}</span></div>`;
+
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+
+// ─── SEND ─────────────────────────────────────────────────────────────────────
+async function sendReport() {
+  const btn = document.getElementById('confirm-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>&nbsp; Sending...';
+
+  const dayLabel = DAYS[activeDay] + (activeDay === TODAY_INDEX ? ' (Today)' : '');
+  const de = dailyEarned(activeDay), be = bonusEarned(activeDay);
+  const dayTot = de + be;
+  const wklyVal = weeklyTaskEarned();
+  const wt = weekTotal();
+  const weekLabel = getWeekLabel();
+
+  const dailyRows = DAILY_TASKS.map(t => {
+    const done = state.daily[activeDay][t.id];
+    return `<tr style="border-bottom:1px solid #eee;">
+      <td style="padding:10px 16px;font-size:14px;">${t.icon} ${t.name}</td>
+      <td style="padding:10px 16px;text-align:center;font-weight:800;color:${done?'#2E7D32':'#C62828'};">${done?'✅ Done':'❌ Not done'}</td>
+    </tr>`;
+  }).join('');
+
+  const bonusRows = BONUS_TASKS.map(t => {
+    const done = state.bonus[activeDay][t.id];
+    return `<tr style="border-bottom:1px solid #eee;">
+      <td style="padding:10px 16px;font-size:14px;">${t.icon} ${t.name}</td>
+      <td style="padding:10px 16px;text-align:center;font-weight:800;color:${done?'#2E7D32':'#999'};">${done?'✅ +$'+t.val:'—'}</td>
+    </tr>`;
+  }).join('');
+
+  const weeklyRow = `<tr>
+    <td style="padding:10px 16px;font-size:14px;">${WEEKLY_TASK.icon} ${WEEKLY_TASK.name}</td>
+    <td style="padding:10px 16px;text-align:center;font-weight:800;color:${state.weekly?'#6A1B9A':'#999'};">${state.weekly?'✅ $'+WEEKLY_TASK.val+' (this week)':'Not done yet'}</td>
+  </tr>`;
+
+  const dayGridCells = DAYS.map((d, i) => {
+    const e = dayTotal(i);
+    const isActive = i === activeDay;
+    return `<td style="padding:6px 2px;text-align:center;background:${isActive?'rgba(255,255,255,0.15)':'transparent'};border-radius:8px;">
+      <div style="font-size:10px;opacity:0.65;text-transform:uppercase;margin-bottom:3px;">${d}</div>
+      <div style="font-size:13px;font-weight:800;color:${e>0?'#A5D6A7':'rgba(255,255,255,0.3)'};">${e>0?'$'+e:'—'}</div>
+    </td>`;
+  }).join('');
+
+  const totalDaily = Array.from({length:7},(_,d)=>dailyEarned(d)).reduce((a,b)=>a+b,0);
+  const totalBonus = Array.from({length:7},(_,d)=>bonusEarned(d)).reduce((a,b)=>a+b,0);
+
+  const htmlBody = `
+  <div style="font-family:-apple-system,Helvetica Neue,Arial,sans-serif;max-width:580px;margin:0 auto;background:#f4f6f4;border-radius:16px;overflow:hidden;">
+    <div style="background:linear-gradient(135deg,#2E7D32,#1B5E20);padding:26px 24px;">
+      <h1 style="color:white;margin:0;font-size:22px;font-weight:800;">🏡 Daily Chore Report</h1>
+      <p style="color:rgba(255,255,255,0.75);margin:6px 0 0;font-size:14px;">${dayLabel} · Week of ${weekLabel}</p>
+    </div>
+
+    <div style="background:${dayTot>0?'#E8F5E9':'#FFEBEE'};padding:18px 24px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ddd;">
+      <div>
+        <div style="font-size:12px;color:#777;text-transform:uppercase;letter-spacing:1px;">Today's Earnings</div>
+        <div style="font-size:38px;font-weight:900;color:${dayTot>0?'#2E7D32':'#C62828'};">$${dayTot}.00</div>
+        <div style="font-size:12px;color:#777;margin-top:4px;">Base: $${de} &nbsp;+&nbsp; Bonus: $${be}</div>
+      </div>
+      <div style="font-size:52px;">${dayTot>=6?'🏆':dayTot>0?'⭐':'📋'}</div>
+    </div>
+
+    <div style="background:white;padding:0 0 4px;">
+      <div style="padding:14px 16px 4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#777;">Daily Tasks — $6 if all complete</div>
+      <table style="width:100%;border-collapse:collapse;">${dailyRows}</table>
+    </div>
+
+    <div style="background:white;padding:0 0 4px;margin-top:2px;">
+      <div style="padding:14px 16px 4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#E65100;">Daily Bonus Tasks — $2 each</div>
+      <table style="width:100%;border-collapse:collapse;">${bonusRows}</table>
+    </div>
+
+    <div style="background:white;padding:0 0 8px;margin-top:2px;">
+      <div style="padding:14px 16px 4px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#6A1B9A;">Weekly Bonus — $5</div>
+      <table style="width:100%;border-collapse:collapse;">${weeklyRow}</table>
+    </div>
+
+    <div style="background:linear-gradient(135deg,#1565C0,#0D47A1);padding:20px 24px;margin-top:6px;">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:1px;color:rgba(255,255,255,0.6);margin-bottom:12px;font-weight:700;">Week at a Glance</div>
+      <table style="width:100%;border-collapse:collapse;"><tr>${dayGridCells}</tr></table>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.2);">
+        <div style="text-align:center;"><div style="font-size:18px;font-weight:900;color:white;">$${totalDaily}</div><div style="font-size:9px;opacity:0.6;text-transform:uppercase;margin-top:2px;">Daily</div></div>
+        <div style="color:rgba(255,255,255,0.2);">+</div>
+        <div style="text-align:center;"><div style="font-size:18px;font-weight:900;color:white;">$${totalBonus}</div><div style="font-size:9px;opacity:0.6;text-transform:uppercase;margin-top:2px;">Bonus</div></div>
+        <div style="color:rgba(255,255,255,0.2);">+</div>
+        <div style="text-align:center;"><div style="font-size:18px;font-weight:900;color:#CE93D8;">$${wklyVal}</div><div style="font-size:9px;opacity:0.6;text-transform:uppercase;margin-top:2px;">Deep Clean</div></div>
+        <div style="color:rgba(255,255,255,0.2);">=</div>
+        <div style="text-align:center;"><div style="font-size:28px;font-weight:900;color:#A5D6A7;">$${wt}</div><div style="font-size:9px;opacity:0.6;text-transform:uppercase;margin-top:2px;">Week Total</div></div>
+      </div>
+    </div>
+
+    <div style="padding:14px 20px;background:#f4f6f4;font-size:11px;color:#aaa;text-align:center;">
+      Sent from Summer Chore Tracker 2026 · Pay out Monday morning
+    </div>
+  </div>`;
+
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: 'You send emails using Gmail MCP. Send the email immediately, not as a draft. Reply only with a short confirmation.',
+        messages: [{ role:'user', content:
+          `Send this email now:\nTo: leetuxhorn@mac.com\nSubject: Chore Report — ${dayLabel}, Week of ${weekLabel}\nHTML Body:\n${htmlBody}`
+        }],
+        mcp_servers: [{ type:'url', url:'https://gmailmcp.googleapis.com/mcp/v1', name:'gmail-mcp' }]
+      })
+    });
+    await resp.json();
+    closeModal();
+    showToast('✅ Report sent!', false);
+  } catch(err) {
+    closeModal();
+    showToast('❌ Could not send — check connection', true);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = 'Send Report';
+}
+
+function showToast(msg, isError) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast' + (isError ? ' error' : '');
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+
+document.getElementById('modal-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+render();
+</script>
+</body>
+</html>
